@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atto 3 – מצב הסוללה</title>
+<meta name="theme-color" content="#10201f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#12211f;--mute:#556663;--line:#d5dedc;--acc:#00776b;--on:#fff;--ok:#1b7a3d;--warn:#9a5b00;--bad:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1615;--card:#152422;--ink:#e8f1ef;--mute:#9db1ad;--line:#28403c;--acc:#4fd1c1;--on:#06211d;--ok:#6fd392;--warn:#f2b45a;--bad:#ff8f86}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:720px;margin:auto;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}
+p{margin:0 0 10px}.mute{color:var(--mute);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+button{font:inherit;font-weight:600;min-height:48px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button:disabled{opacity:.5}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.btns button{flex:1 1 140px}
+#status{font-size:14px;color:var(--mute);text-align:left}
+#msg{border-inline-start:4px solid var(--warn)}
+.soc{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.soc b{font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
+.bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 16px}
+.k{font-size:14px;color:var(--mute)}.v{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.v small{font-size:14px;font-weight:400;color:var(--mute)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.verdict{font-weight:600;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:7px 4px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+pre{direction:ltr;text-align:left;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0}
+label.row{display:flex;gap:10px;align-items:center;min-height:44px}input[type=checkbox]{width:22px;height:22px}
+ul{margin:0;padding-inline-start:20px}
+</style>
+</head>
+<body><main>
+<header><h1>BYD Atto 3</h1><div id="status" role="status">לא מחובר</div></header>
+
+<section id="msg" role="alert" hidden></section>
+
+<section id="connect">
+  <h2>חיבור לרכב</h2>
+  <p>חבר את המתאם לשקע ה‑OBD והדלק את הרכב (מצב READY).</p>
+  <div class="btns">
+    <button class="p" id="bBle">Bluetooth LE</button>
+    <button class="p" id="bSpp">Bluetooth רגיל</button>
+    <button id="bDemo">הדגמה</button>
+  </div>
+  <p class="mute" style="margin-top:10px">לא יודע איזה סוג? נסה קודם LE. אם המתאם לא מופיע ברשימה, צמד אותו בהגדרות הטלפון (קוד 1234 או 0000) ובחר "Bluetooth רגיל".</p>
+</section>
+
+<div id="dash" hidden>
+<section>
+  <div class="soc"><div><div class="k">טעינה</div><b id="soc">–</b></div><div><div class="k">אנרגיה זמינה (משוער)</div><div class="v" id="kwh">–</div></div></div>
+  <div class="bar"><i id="socbar"></i></div>
+  <div class="grid" id="gMain"></div>
+</section>
+<section>
+  <h2>בריאות הסוללה</h2>
+  <div class="grid" id="gHealth"></div>
+  <p class="verdict" id="verdict"></p>
+  <p class="mute">אחוז הבריאות הוא היחס בין הקיבולת הנוכחית שה‑BMS רושם לקיבולת המקורית. ה‑BMS לא תמיד מעדכן אותה, לכן 100% אינו הוכחה שאין שחיקה.</p>
+</section>
+<section>
+  <h2>מדידת קיבולת בטעינה</h2>
+  <p class="mute">התחל בסוללה נמוכה, טען עד 100%, התחבר שוב. החישוב לפי האמפר־שעות שנכנסו, ואמין יותר ככל שטווח הטעינה גדול.</p>
+  <p id="capOut"></p>
+  <div class="btns"><button id="bCap">התחל מדידה מכאן</button></div>
+</section>
+<section>
+  <h2>טמפרטורות ומערכת</h2>
+  <div class="grid" id="gTemp"></div>
+</section>
+<section>
+  <h2>שימוש מצטבר</h2>
+  <div class="grid" id="gLife"></div>
+</section>
+<section>
+  <h2>מתח לפי מודול</h2>
+  <p class="mute" id="modNote">סריקה של התא הנמוך והגבוה בכל מודול. נמשכת עד כחצי דקה.</p>
+  <div class="scroll"><table id="modT" hidden><thead><tr><th>מודול</th><th>נמוך</th><th>גבוה</th><th>הפרש</th></tr></thead><tbody></tbody></table></div>
+  <div class="btns" style="margin-top:10px"><button id="bMod">סרוק מודולים</button></div>
+</section>
+<div class="btns" style="margin-bottom:12px"><button class="p" id="bSave">שמור מדידה</button><button id="bStop">נתק</button></div>
+</div>
+
+<section id="hist" hidden>
+  <h2>מדידות שמורות</h2>
+  <div class="scroll"><table><thead><tr><th>תאריך</th><th>טעינה</th><th>בריאות</th><th>הפרש תאים</th><th>נטען סה"כ</th></tr></thead><tbody id="histB"></tbody></table></div>
+  <div class="btns" style="margin-top:10px"><button id="bCsv">הורד CSV</button></div>
+</section>
+
+<section><details><summary>הגדרות ואבחון</summary>
+  <label class="row"><input type="checkbox" id="flip"> הפוך כיוון זרם (אם בנסיעה מוצג "נטען")</label>
+  <p class="mute">יומן התקשורת עם המתאם. אם ערך חסר או לא הגיוני, העתק ושלח אותו.</p>
+  <pre id="log" tabindex="0"></pre>
+  <div class="btns"><button id="bCopy">העתק יומן</button></div>
+</details></section>
+
+<section class="mute"><ul>
+  <li>האפליקציה רק קוראת נתונים. היא לא משנה דבר ברכב.</li>
+  <li>לא להפעיל תוך כדי נהיגה. נתק את המתאם בסיום, כדי לא לרוקן את מצבר ה‑12V.</li>
+  <li>הנתונים נשמרים רק בטלפון הזה.</li>
+  <li>קודי OBD: <a href="https://github.com/OBDb/BYD-Atto-3" style="color:var(--acc)">OBDb</a>, רישיון CC BY-SA 4.0.</li>
+</ul></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- signals: service 22 (read only) ---------- */
+const le=b=>b.reduce((a,x,i)=>a+x*256**i,0);
+const t8=b=>b[0]-40, u8=b=>b[0], n1=b=>b[0]+1, u16=b=>le(b.slice(0,2));
+const BMS=['7E7','7EF'],VCU=['7E2','7EA'],MOT=['7E3','7EB'],LV=['762','76A'];
+// name:[ecu, did, bytes needed, decode, refresh ms]
+const SIG={
+  volt:[BMS,'0008',2,u16,0], amp:[BMS,'0009',2,b=>u16(b)/10-500,0],
+  soc:[BMS,'0005',1,u8,10e3],
+  vmin:[BMS,'002B',2,b=>u16(b)/1000,4e3], vmax:[BMS,'002D',2,b=>u16(b)/1000,4e3],
+  nmin:[BMS,'002A',1,n1,15e3], nmax:[BMS,'002C',1,n1,15e3],
+  tmin:[BMS,'002F',1,t8,20e3], tmax:[BMS,'0031',1,t8,20e3], tavg:[BMS,'0032',1,t8,20e3],
+  pchg:[BMS,'000A',2,b=>u16(b)/10,15e3], pdis:[BMS,'000E',2,b=>u16(b)/10,15e3],
+  sess:[BMS,'000B',2,u16,12e4], ahc:[BMS,'000F',2,b=>le(b.slice(0,3)),3e4], ahd:[BMS,'0010',2,b=>le(b.slice(0,3)),3e4],
+  kwc:[BMS,'0011',2,u16,6e4], kwd:[BMS,'0012',2,u16,6e4],
+  cap:[BMS,'1FFC',4,b=>u16(b.slice(2))/100,12e4], cap0:[BMS,'1FFE',4,b=>u16(b.slice(2))/100,12e4],
+  speed:[VCU,'000F',2,b=>u16(b)/10,3e3], port1:[VCU,'0204',1,t8,3e4], port2:[VCU,'0205',1,t8,3e4],
+  motor:[MOT,'000F',1,t8,3e4], lv:[LV,'000C',1,b=>b[0]/10,3e4]
+};
+// raw values that cannot be real are dropped rather than displayed
+const OK={soc:v=>v<=100,volt:v=>v>100&&v<600,amp:v=>Math.abs(v)<=500,vmin:v=>v>1&&v<5,vmax:v=>v>1&&v<5,cap:v=>v>20&&v<400,cap0:v=>v>20&&v<400,
+  tmin:v=>v<120,tmax:v=>v<120,tavg:v=>v<120,port1:v=>v<200,port2:v=>v<200,motor:v=>v<200,lv:v=>v>5&&v<20,pchg:v=>v<1000,pdis:v=>v<1000,speed:v=>v<250};
+
+/* ---------- log ---------- */
+let logs=[];
+function log(s){logs.push(new Date().toTimeString().slice(0,8)+' '+s);if(logs.length>600)logs.splice(0,200);
+  const e=$('log');if(e.closest('details').open){e.textContent=logs.slice(-150).join('\n');e.scrollTop=e.scrollHeight}}
+$('log').closest('details').addEventListener('toggle',()=>log('--'));
+
+/* ---------- transports: {write(str), close(), onData, onLost} ---------- */
+const S=x=>`0000${x}-0000-1000-8000-00805f9b34fb`;
+const SERVICES=[S('fff0'),S('ffe0'),S('18f0'),'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+async function bleTransport(){
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SERVICES});
+  say('מתחבר אל '+(dev.name||'המתאם')+'…');
+  const t={onData(){},onLost(){}},dec=new TextDecoder();
+  try{
+    const gatt=await dev.gatt.connect();
+    let rx,tx;
+    for(const s of await gatt.getPrimaryServices()){
+      const cs=await s.getCharacteristics();
+      log('service '+s.uuid+' '+cs.map(c=>c.uuid.slice(4,8)).join(','));
+      const n=cs.find(c=>c.properties.notify||c.properties.indicate), w=cs.find(c=>(c.properties.write||c.properties.writeWithoutResponse)&&c!==n)||cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);
+      if(n&&w){rx=n;tx=w;break}
+    }
+    if(!rx)throw new UserErr('המכשיר שנבחר אינו מתאם ELM327 מוכר. נסה "Bluetooth רגיל".');
+    rx.addEventListener('characteristicvaluechanged',e=>t.onData(dec.decode(e.target.value)));
+    await rx.startNotifications();
+    dev.addEventListener('gattserverdisconnected',()=>t.onLost(),{once:true});
+    t.write=async s=>{const b=new TextEncoder().encode(s);
+      for(let i=0;i<b.length;i+=20){const c=b.slice(i,i+20);
+        if(tx.properties.write)await tx.writeValueWithResponse(c);else await tx.writeValueWithoutResponse(c)}};
+    t.close=async()=>dev.gatt.disconnect();
+    return t;
+  }catch(e){dev.gatt.disconnect();throw e}
+}
+async function sppTransport(){
+  const port=await navigator.serial.requestPort();
+  say('מתחבר…');
+  await port.open({baudRate:38400});
+  const t={onData(){},onLost(){}},rd=port.readable.getReader(),wr=port.writable.getWriter(),dec=new TextDecoder(),enc=new TextEncoder();
+  const loop=(async()=>{try{for(;;){const{value,done}=await rd.read();if(done)break;t.onData(dec.decode(value,{stream:true}))}}catch(e){log('serial: '+e.message)}finally{rd.releaseLock();t.onLost()}})();
+  t.write=s=>wr.write(enc.encode(s));
+  t.close=async()=>{await rd.cancel().catch(()=>{});await loop;try{wr.releaseLock()}catch{}await port.close().catch(()=>{})};
+  return t;
+}
+/* demo: a text-level fake ELM327, so the demo runs through the real parser */
+function demoTransport(){
+  const t={onData(){},onLost(){}};let hdr='7E7',ah=0;const t0=Date.now();
+  const w=n=>[n&255,n>>8&255];
+  const amp=()=>35+30*Math.sin((Date.now()-t0)/4000);
+  const M={'7E7':{'0005':()=>[72],'0008':()=>w(415),'0009':()=>w(Math.round((amp()+500)*10)),'002A':()=>[41],'002B':()=>w(3291),'002C':()=>[87],'002D':()=>w(3304),
+    '002F':()=>[61],'0031':()=>[64],'0032':()=>[62],'000A':()=>w(880),'000E':()=>w(1500),'000B':()=>w(214),'000F':()=>[...w(18450),0],'0010':()=>[...w(18120),0],
+    '0011':()=>w(7440),'0012':()=>w(7105),'1FFC':()=>[...w(10000),...w(14610)],'1FFE':()=>[...w(10000),...w(15000)]},
+    '7E2':{'000F':()=>w(Math.round(520+80*Math.sin((Date.now()-t0)/4000))),'0204':()=>[63],'0205':()=>[64]},'7E3':{'000F':()=>[88]},'762':{'000C':()=>[133]}};
+  for(let i=0;i<9;i++){const d=0x16C+i*8,h=x=>x.toString(16).toUpperCase().padStart(4,'0');M['7E7'][h(d+1)]=()=>w(3291+(i*5)%7);M['7E7'][h(d+3)]=()=>w(3299+(i*3)%6)}
+  t.write=async s=>{const c=s.trim().toUpperCase();let r='OK';
+    if(c==='ATZ'||c==='ATI')r='ELM327 v1.5';else if(c==='ATRV')r='13.3V';
+    else if(c.startsWith('ATSH'))hdr=c.slice(4);
+    else if(c.startsWith('22')){const f=M[hdr]?.[c.slice(2)];r=f?'62'+c.slice(2)+f().map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase():'7F2231'}
+    setTimeout(()=>{t.onData(r.slice(0,5));t.onData(r.slice(5)+'\r\r>')},25)};
+  t.close=async()=>{};return t;
+}
+
+/* ---------- ELM327 ---------- */
+class UserErr extends Error{}
+class Elm{
+  constructor(t){this.t=t;this.buf='';this.wait=null;this.hdr='';this.dead=false;
+    t.onData=s=>{this.buf+=s.replace(/\0/g,'');if(this.wait&&this.buf.includes('>')){const w=this.wait;this.wait=null;w(true)}};
+    t.onLost=()=>{this.dead=true;if(this.wait){const w=this.wait;this.wait=null;w(false)}}}
+  prompt(ms){return new Promise(res=>{const id=setTimeout(()=>{this.wait=null;res(false)},ms);this.wait=v=>{clearTimeout(id);res(v)};if(this.buf.includes('>'))this.t.onData('')})}
+  async cmd(c,ms=3000){
+    if(this.dead)throw new UserErr('החיבור למתאם נותק.');
+    this.buf='';await this.t.write(c+'\r');
+    const ok=await this.prompt(ms);const r=this.buf.replace('>','').trim();
+    log(c+' → '+(r.replace(/[\r\n]+/g,' | ')||'(אין תשובה)'));
+    if(this.dead)throw new UserErr('החיבור למתאם נותק.');
+    if(!ok){ // any character aborts a running command; wait for the prompt so replies stay aligned
+      this.buf='';await this.t.write('\r');await this.prompt(1500);return null}
+    return r}
+  async init(){
+    let r=await this.cmd('ATZ',5000);if(r===null)r=await this.cmd('ATI',3000);
+    if(r===null)throw new UserErr('המתאם לא עונה. נתק וחבר אותו לשקע ונסה שוב.');
+    await sleep(300);
+    for(const c of ['ATE0','ATL0','ATS0','ATH0','ATCAF1','ATAT1','ATST64','ATSP6'])await this.cmd(c)}
+  // returns {data} | {none:true} (car says unsupported) | {err}
+  async read([[tx,rx],did]){
+    if(this.hdr!==tx){this.hdr='';const a=await this.cmd('ATSH'+tx),b=await this.cmd('ATCRA'+rx);
+      if(a===null||b===null)return{err:'TIMEOUT'};this.hdr=tx}
+    return parse(await this.cmd('22'+did),did)}
+}
+function parse(r,did){
+  if(r===null)return{err:'TIMEOUT'};
+  const lines=r.toUpperCase().split(/[\r\n]+/).map(l=>l.replace(/\s/g,'')).filter(Boolean);
+  for(const l of lines)if(/^[0-9A-F]+$/.test(l)&&l.startsWith('62'+did)){
+    const h=l.slice(6);if(h.length>=2&&h.length%2===0)return{data:h.match(/../g).map(x=>parseInt(x,16))}}
+  if(lines.some(l=>/^7F22(?!78|21)/.test(l)))return{none:true};
+  return{err:lines.join(' ')||'EMPTY'}}
+
+/* ---------- session ---------- */
+let elm=null,D={},run=0,wantModules=false,mods=[],demo=false,lock=null;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('atto3.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('atto3.'+k,JSON.stringify(v))}catch{warn('לא ניתן לשמור בטלפון הזה (מצב גלישה פרטית?)')}}};
+function say(s){$('status').textContent=s}
+function warn(s){$('msg').hidden=!s;$('msg').textContent=s||''}
+async function start(make,isDemo){
+  warn('');document.querySelectorAll('#connect button').forEach(b=>b.disabled=true);
+  const my=++run;let t;
+  try{
+    t=await make();elm=new Elm(t);demo=!!isDemo;D={};mods=[];
+    say('מאתחל מתאם…');await elm.init();
+    $('connect').hidden=true;$('dash').hidden=false;drawMods();render();
+    try{lock=await navigator.wakeLock?.request('screen')}catch{}
+    await loop(my);
+  }catch(e){
+    log('! '+e.name+': '+e.message);
+    if(my===run&&e.name!=='NotFoundError'&&e.name!=='AbortError')
+      warn(e instanceof UserErr?e.message:'החיבור נכשל. ודא שאף אפליקציה אחרת לא מחוברת למתאם ונסה שוב. ('+e.message+')');
+  }finally{
+    try{await t?.close()}catch{}
+    lock?.release?.().catch(()=>{});lock=null;elm=null;say($('dash').hidden?'לא מחובר':'לא מחובר – מוצגת הקריאה האחרונה');
+    $('connect').hidden=false;document.querySelectorAll('#connect button').forEach(b=>b.disabled=false);supported();
+  }
+}
+async function loop(my){
+  const due={},fail={},none={};let silent=0;
+  while(my===run){
+    const now=Date.now();let any=false;
+    for(const k in SIG){
+      if(my!==run)return;
+      const s=SIG[k];if(none[k]||(due[k]||0)>now)continue;
+      const r=await elm.read(s);any=true;
+      let v;if(r.data&&r.data.length>=s[2]){v=s[3](r.data);if(OK[k]&&!OK[k](v)){log('? '+k+'='+v+' נפסל');v=undefined}}
+      if(v!==undefined){D[k]=v;fail[k]=0;due[k]=Date.now()+s[4]}
+      else if(r.none){none[k]=1}
+      else{fail[k]=(fail[k]||0)+1;if(fail[k]>=3)delete D[k];due[k]=Date.now()+(fail[k]>=3?30e3:2e3)}
+      if(r.data||r.none)silent=0;else silent++;
+      if(silent===6)warn('המתאם מחובר אבל הרכב לא עונה. ודא שהרכב במצב READY.');
+      if(silent===0&&!$('msg').hidden)warn('');
+      render();
+    }
+    if(wantModules){wantModules=false;await scanModules(my)}
+    say(demo?'הדגמה – נתונים מומצאים':silent>=6?'הרכב לא עונה':'מחובר');
+    if(elm.dead)throw new UserErr('החיבור למתאם נותק.');
+    await sleep(any?150:300);
+  }
+}
+async function scanModules(my){
+  const hex=x=>x.toString(16).toUpperCase().padStart(4,'0'),out=[];$('bMod').disabled=true;
+  try{for(let i=0;i<13&&my===run;i++){
+    say('סורק מודול '+(i+1));const b=0x16C+i*8;
+    const lo=await elm.read([BMS,hex(b+1)]);if(!lo.data){if(lo.none)break;continue}
+    const hi=await elm.read([BMS,hex(b+3)]);if(!hi.data)continue;
+    const a=u16(lo.data)/1000,c=u16(hi.data)/1000;if(a>1&&c<5&&a<=c)out.push([i+1,a,c]);
+  }}finally{$('bMod').disabled=false}
+  mods=out;drawMods(true)}
+function drawMods(done){
+  const tb=$('modT').tBodies[0];tb.replaceChildren(...mods.map(([n,a,c])=>row([n,a.toFixed(3)+' V',c.toFixed(3)+' V',Math.round((c-a)*1000)+' mV'])));
+  $('modT').hidden=!mods.length;if(done&&!mods.length)$('modNote').textContent='הרכב לא החזיר נתוני מודולים.'}
+function row(a){const r=document.createElement('tr');for(const x of a){const c=document.createElement('td'),b=document.createElement('bdi');b.textContent=x;c.append(b);r.append(c)}return r}
+
+/* ---------- derived + render ---------- */
+function calc(){
+  const o={},d=D;o.amp=d.amp===undefined?undefined:d.amp*($('flip').checked?-1:1);
+  if(o.amp!==undefined&&d.volt)o.kw=d.volt*o.amp/1000;
+  if(d.vmin&&d.vmax){o.delta=Math.round((d.vmax-d.vmin)*1000);if(d.volt){o.cells=Math.round(d.volt/((d.vmin+d.vmax)/2))}}
+  if(d.cap&&d.cap0){const s=d.cap/d.cap0*100;if(s>40&&s<=110)o.soh=s}
+  // LFP nominal cell voltage 3.2 V
+  if(d.cap&&o.cells>50&&o.cells<250){o.full=d.cap*o.cells*3.2/1000;if(d.soc!==undefined)o.left=o.full*d.soc/100;if(d.kwd!==undefined)o.cyc=d.kwd/o.full}
+  return o}
+const f=(v,n,u)=>v===undefined?'–':v.toFixed(n)+(u?' '+u:'');
+function grid(id,items){const g=$(id);while(g.children.length<items.length){const x=document.createElement('div');x.innerHTML='<div class="k"></div><div class="v"></div>';g.append(x)}
+  items.forEach(([k,v,c],i)=>{const[a,b]=g.children[i].children;if(a.textContent!==k)a.textContent=k;b.textContent=v;b.className='v '+(c||'')})}
+function render(){
+  const o=calc(),d=D;
+  $('soc').textContent=d.soc===undefined?'–':d.soc+'%';$('socbar').style.width=(d.soc||0)+'%';
+  $('kwh').textContent=f(o.left,1,'kWh');
+  const dir=o.kw===undefined?'הספק':o.kw>0.3?'הספק – פורק':o.kw<-0.3?'הספק – נטען':'הספק';
+  grid('gMain',[[dir,f(o.kw===undefined?undefined:Math.abs(o.kw),1,'kW')],['מתח סוללה',f(d.volt,0,'V')],['זרם',f(o.amp===undefined?undefined:Math.abs(o.amp),1,'A')],['מהירות',f(d.speed,0,'km/h')]]);
+  const rest=o.amp!==undefined&&Math.abs(o.amp)<10&&d.soc>=15&&d.soc<=90;
+  const lvl=o.delta===undefined||!rest?'':o.delta<=30?'ok':o.delta<=80?'warn':'bad';
+  grid('gHealth',[['בריאות לפי BMS',f(o.soh,1,'%')],['קיבולת נוכחית / מקורית',d.cap?f(d.cap,1)+' / '+f(d.cap0,1,'Ah'):'–'],['הפרש בין תאים',f(o.delta,0,'mV'),lvl],['תא נמוך',f(d.vmin,3,'V')+(d.nmin?' (#'+d.nmin+')':'')],['תא גבוה',f(d.vmax,3,'V')+(d.nmax?' (#'+d.nmax+')':'')]]);
+  $('verdict').className='verdict '+lvl;
+  $('verdict').textContent=o.delta===undefined?'':!rest?'להערכת איזון התאים: עמוד במקום ללא טעינה, עם 15%–90% בסוללה.':
+    lvl==='ok'?'✓ התאים מאוזנים':lvl==='warn'?'הפרש בינוני. טען ל‑100% לאיזון ובדוק שוב.':'הפרש גבוה. חזור על המדידה, ואם נשאר כך פנה למוסך.';
+  grid('gTemp',[['סוללה, ממוצע',f(d.tavg,0,'°C'),d.tavg>50?'bad':''],['סוללה, טווח',d.tmin===undefined?'–':d.tmin+'–'+(d.tmax??'?')+' °C'],['מנוע',f(d.motor,0,'°C')],['שקע טעינה מהירה',f(d.port1===undefined?d.port2:Math.max(d.port1,d.port2??-99),0,'°C')],
+    ['מצבר 12V',f(d.lv,1,'V'),d.lv<12?'warn':''],['טעינה מרבית כעת',f(d.pchg,0,'kW')],['פריקה מרבית כעת',f(d.pdis,0,'kW')]]);
+  grid('gLife',[['נטען סה"כ',f(d.kwc,0,'kWh')],['נפרק סה"כ',f(d.kwd,0,'kWh')],['מספר טעינות',f(d.sess,0)],['מחזורים מלאים (משוער)',f(o.cyc,0)]]);
+  capDraw()}
+function capDraw(){
+  const c=store.get('cap'),d=D,e=$('capOut');$('bCap').disabled=demo||d.soc===undefined||d.ahc===undefined||d.ahd===undefined;
+  if(demo){e.textContent='לא זמין בהדגמה.';return}
+  if(!c){e.textContent='אין מדידה פעילה.';return}
+  let s='התחלה: '+c.soc+'%, '+new Date(c.t).toLocaleString('he-IL')+'. ';
+  if(d.soc!==undefined&&d.ahc!==undefined&&d.ahd!==undefined){
+    const ds=d.soc-c.soc,ah=(d.ahc-c.ahc)-(d.ahd-c.ahd);
+    if(ds<40||ah<=0)s+='נוספו '+ds+'% עד כה, נדרשים לפחות 40%.';
+    else{const x=ah/ds*100,er=x*Math.hypot(1/ds,1.5/ah);s+='קיבולת נמדדת: '+x.toFixed(0)+' ± '+Math.ceil(er)+' Ah'+(d.cap0?' ('+(x/d.cap0*100).toFixed(0)+'% מהמקור)':'')+'.'}}
+  e.textContent=s}
+function drawHist(){const h=store.get('hist',[]);$('hist').hidden=!h.length;
+  $('histB').replaceChildren(...h.slice(-20).reverse().map(x=>row([new Date(x.t).toLocaleDateString('he-IL'),f(x.soc??undefined,0,'%'),f(x.soh??undefined,1,'%'),f(x.delta??undefined,0,'mV'),f(x.kwc??undefined,0,'kWh')])))}
+
+/* ---------- ui ---------- */
+function supported(){
+  if(!navigator.bluetooth)$('bBle').disabled=true;if(!navigator.serial)$('bSpp').disabled=true;
+  if(!window.isSecureContext)warn('יש לפתוח את העמוד בכתובת https כדי להתחבר ב‑Bluetooth.');
+  else if(!navigator.bluetooth&&!navigator.serial)warn(/iPhone|iPad/.test(navigator.userAgent)?'Safari ו‑Chrome באייפון לא תומכים ב‑Bluetooth מאתרים. פתח את העמוד בדפדפן Bluefy, עם מתאם Bluetooth LE.':'הדפדפן הזה לא תומך בחיבור. פתח ב‑Chrome באנדרואיד.')}
+$('bBle').onclick=()=>start(bleTransport);
+$('bSpp').onclick=()=>start(sppTransport);
+$('bDemo').onclick=()=>start(async()=>demoTransport(),true);
+$('bStop').onclick=()=>{run++;say('מתנתק…');$('dash').hidden=true;warn('')};
+$('bMod').onclick=()=>{if(elm){wantModules=true;$('bMod').disabled=true}};
+$('bSave').onclick=()=>{
+  if(demo)return warn('נתוני הדגמה לא נשמרים.');if(D.soc===undefined)return warn('עדיין אין נתונים לשמירה.');
+  const o=calc(),h=store.get('hist',[]);h.push({t:Date.now(),...D,soh:o.soh,delta:o.delta,amp:o.amp});store.set('hist',h.slice(-500));drawHist();$('bSave').textContent='נשמר ✓';setTimeout(()=>$('bSave').textContent='שמור מדידה',1500)};
+$('bCap').onclick=()=>{if(store.get('cap')&&!confirm('להתחיל מדידה חדשה במקום הקיימת?'))return;store.set('cap',{t:Date.now(),soc:D.soc,ahc:D.ahc,ahd:D.ahd});capDraw()};
+$('bCsv').onclick=()=>{const h=store.get('hist',[]),k=['soh','delta',...Object.keys(SIG)];
+  const csv=['time,'+k.join(','),...h.map(x=>[new Date(x.t).toISOString(),...k.map(i=>x[i]??'')].join(','))].join('\n');
+  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.href=u;a.download='atto3.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(logs.join('\n'));$('bCopy').textContent='הועתק ✓'}catch{$('bCopy').textContent='ההעתקה נכשלה'}setTimeout(()=>$('bCopy').textContent='העתק יומן',1500)};
+$('flip').checked=store.get('flip',false);$('flip').onchange=()=>{store.set('flip',$('flip').checked);render()};
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&elm)try{lock=await navigator.wakeLock?.request('screen')}catch{}});
+supported();drawHist();
+if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body></html>
