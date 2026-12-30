@@ -222,6 +222,23 @@ class Elm{
     if(r===null)throw new UserErr('המתאם לא עונה. נתק וחבר אותו לשקע ונסה שוב.');
     await sleep(300);
     for(const c of ['ATE0','ATL0','ATS0','ATH0','ATCAF1','ATAT1','ATST64','ATSP6'])await this.cmd(c)}
+  // Fixed long timeout, then ask each control unit directly. 3E00 only means "are you there"; 22 only reads.
+  async deep(){
+    say('בדיקה מעמיקה…');
+    for(const c of ['ATD','ATE0','ATL0','ATS0','ATH1','ATSP6','ATAT0','ATSTFF','ATSH7DF'])await this.cmd(c);
+    const g=await this.cmd('0100',6e3);await this.cmd('010D');
+    const generic=/7E[89A-F]..41/.test(g||'');
+    const bms=async()=>{for(const c of ['220005','221FFC','2200051'])if(/7EF..62/.test(await this.cmd(c)||''))return true;return false};
+    await this.cmd('ATSH7E7');await this.cmd('ATCRA7EF');
+    let ok=await bms();
+    if(!ok){for(const c of ['ATFCSH7E7','ATFCSD300000','ATFCSM1'])await this.cmd(c);ok=await bms();await this.cmd('ATFCSM0')}
+    if(ok){await this.cmd('ATH0');this.hdr='';this.cra=true;return{ok}}
+    const alive=[];await this.cmd('ATST64');
+    for(const a of [0x7E0,0x7E1,0x7E2,0x7E3,0x7E4,0x7E5,0x7E6,0x7E7,0x762,0x782,0x783]){
+      const h=x=>x.toString(16).toUpperCase();await this.cmd('ATSH'+h(a));await this.cmd('ATCRA'+h(a+8));
+      if((await this.cmd('3E00')||'').replace(/\s/g,'').includes(h(a+8)))alive.push(h(a))}
+    log('deep: generic='+generic+' alive='+(alive.join(',')||'none'));
+    return{generic,alive}}
   // The car is silent: try other adapter set-ups. Only reads are sent. Returns null on success, else what was seen.
   async probe(){
     const seen=new Set();await this.cmd('ATI');const volt=await this.cmd('ATRV');
@@ -286,9 +303,11 @@ async function loop(my){
       if(r.data||r.none)silent=0;else silent++;
       if(silent>=6&&!probed){probed=true;warn('הרכב לא עונה. מנסה דרכי תקשורת נוספות, עד דקה…');
         const p=await elm.probe();if(my!==run)return;
-        if(!p){silent=0;warn('');for(const x in fail)delete fail[x];for(const x in due)delete due[x];break}
-        warn('המתאם מחובר אבל הרכב לא עונה. מתח בשקע: '+(p.volt||'לא ידוע')+'. תשובת המתאם: '+p.seen+'. ');
-        const b=document.createElement('button');b.textContent='העתק יומן';b.onclick=()=>copyLog(b);$('msg').append(b)}
+        const q=p&&await elm.deep();if(my!==run)return;
+        if(!p||q.ok){silent=0;warn('');for(const x in fail)delete fail[x];for(const x in due)delete due[x];break}
+        warn((q.generic?'הרכב עונה לבקשה כללית, אבל לא מוסר את נתוני הסוללה דרך שקע ה‑OBD. ':'המתאם מחובר אבל הרכב לא עונה. ')+
+          'מתח בשקע: '+(p.volt||'לא ידוע')+'. מחשבים שענו: '+(q.alive.join(', ')||'אף אחד')+'. ');
+        const b=document.createElement('button');b.textContent='העתק יומן';b.onclick=()=>copyLog(b);$('msg').append(b);$('dash').hidden=true;return}
       if(silent===0&&!$('msg').hidden)warn('');
       render();
     }
@@ -372,7 +391,7 @@ $('bCsv').onclick=()=>{const h=store.get('hist',[]),k=['soh','delta',...Object.k
   const a=document.createElement('a'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.href=u;a.download='atto3.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 async function copyLog(b){try{await navigator.clipboard.writeText(logs.join('\n'));b.textContent='הועתק ✓'}catch{b.textContent='ההעתקה נכשלה'}setTimeout(()=>b.textContent='העתק יומן',1500)}
 $('bCopy').onclick=()=>copyLog($('bCopy'));
-log('app v2, '+navigator.userAgent);
+log('app v3, '+navigator.userAgent);
 $('flip').checked=store.get('flip',false);$('flip').onchange=()=>{store.set('flip',$('flip').checked);render()};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&elm)try{lock=await navigator.wakeLock?.request('screen')}catch{}});
 supported();drawHist();
